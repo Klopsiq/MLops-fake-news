@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from opentelemetry.trace import get_current_span
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from app.models import InferenceTask, TaskStatus
 from app.schemas import TaskAccepted, TaskCreate, TaskView
 from app.task_service import create_and_publish_task, get_task
+from app.telemetry import mark_error, task_context
 
 router = APIRouter()
 
@@ -28,20 +30,23 @@ async def create_task(payload: TaskCreate, request: Request):
 	task = InferenceTask(
 		id=payload.task_id, text=payload.text, status=TaskStatus.PENDING
 	)
-	try:
-		await create_and_publish_task(
-			request.app.state.engine, request.app.state.task_publisher, task
-		)
-	except Exception as exc:
-		logger.warning("task publication failed: %s", type(exc).__name__)
-		return JSONResponse(
-			status_code=503,
-			headers={
-				"Retry-After": str(request.app.state.settings.retry_after_seconds)
-			},
-			content={"detail": "Task queue is full or unavailable; retry later"},
-		)
-	return TaskAccepted(task_id=task.id, status=task.status)
+	with task_context(task.id):
+		try:
+			await create_and_publish_task(
+				request.app.state.engine, request.app.state.task_publisher, task
+			)
+		except Exception as exc:
+			mark_error(get_current_span(), exc)
+			logger.warning("task publication failed; returning 503", exc_info=True)
+			return JSONResponse(
+				status_code=503,
+				headers={
+					"Retry-After": str(request.app.state.settings.retry_after_seconds)
+				},
+				content={"detail": "Task queue is full or unavailable; retry later"},
+			)
+		logger.info("task accepted")
+		return TaskAccepted(task_id=task.id, status=task.status)
 
 
 @api_router.get("/tasks/{task_id}", response_model=TaskView)

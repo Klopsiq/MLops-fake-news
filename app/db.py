@@ -30,11 +30,21 @@ async def lifespan(app: FastAPI):
 		app.state.model = model
 		app.state.model_name = name
 		app.state.model_version = version
-		logger.info("Загружена модель %s версии %s", name, version)
+		logger.info(
+			"model loaded",
+			extra={
+				"fields": {
+					"model_name": name,
+					"model_alias": app.state.settings.mlflow_model_alias,
+					"model_version": version,
+				}
+			},
+		)
 		logger.info("Приложение начало работу с версией %s", app.version)
 		yield  # приостановка во время работы приоложения
 	finally:  # если завершение, искючение - все что в блоке finally все равно выполнится
+		logger.info("API shutdown started")
 		await app.state.task_publisher.close()
 		app.state.model = None
 		await engine.dispose()  # закрытие пула соединений
-		logger.info("Приложение освободило ресурсы БД")
+		logger.info("API shutdown finished")

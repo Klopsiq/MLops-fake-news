@@ -16,17 +16,18 @@ from app.task_service import TaskPublisher
 	os.getenv("RUN_TESTCONTAINERS") != "1",
 	reason="Requires Docker; set RUN_TESTCONTAINERS=1",
 )
-def test_real_rabbit_rejects_overflow_and_accepts_after_drain():
-	with RabbitMqContainer("rabbitmq:4-management") as rabbit:
+def test_real_rabbit_rejects_overflow_and_accepts_after_drain(monkeypatch):
+	with RabbitMqContainer("rabbitmq:4.1.4-management") as rabbit:
 		params = rabbit.get_connection_params()
 		asyncio.run(
 			check_overflow(
-				f"amqp://{rabbit.username}:{rabbit.password}@{params.host}:{params.port}/"
+				f"amqp://{rabbit.username}:{rabbit.password}@{params.host}:{params.port}/",
+				monkeypatch,
 			)
 		)
 
 
-async def check_overflow(url):
+async def check_overflow(url, monkeypatch):
 	settings = replace(
 		get_settings(),
 		rabbitmq_url=url,
@@ -71,16 +72,22 @@ async def check_overflow(url):
 		await message.ack()
 		await asyncio.sleep(0.2)
 		await publisher.publish(TaskMessage(text="after drain"))
-		await check_failed_delivery(settings)
+		await check_failed_delivery(settings, monkeypatch)
 	finally:
 		await publisher.close()
 
 
-async def check_failed_delivery(settings):
+async def check_failed_delivery(settings, monkeypatch):
 	from unittest.mock import Mock
 
 	from faststream.rabbit import RabbitBroker
 	from faststream.rabbit.schemas import Channel
+	from opentelemetry.sdk.trace import TracerProvider
+	from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+	from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+		InMemorySpanExporter,
+	)
+	from opentelemetry.trace import StatusCode
 	from sqlalchemy.ext.asyncio import create_async_engine
 
 	from app.messaging import dead_letter_queue, task_queue
@@ -88,6 +95,12 @@ async def check_failed_delivery(settings):
 	from app.processing import TaskProcessor, register_handler
 	from app.task_service import get_task
 
+	exporter = InMemorySpanExporter()
+	provider = TracerProvider(shutdown_on_exit=False)
+	provider.add_span_processor(SimpleSpanProcessor(exporter))
+	tracer = provider.get_tracer(__name__)
+	monkeypatch.setattr("app.processing.tracer", tracer)
+	monkeypatch.setattr("app.task_service.tracer", tracer)
 	settings = replace(
 		settings, queue_name=f"poison.{uuid4().hex}", inference_delay_seconds=0
 	)
@@ -119,6 +132,20 @@ async def check_failed_delivery(settings):
 			pytest.fail("Failed inference never reached DLQ")
 		assert model.predict.call_count == 4
 		assert (await get_task(engine, task.task_id)).status == TaskStatus.FAILED
+		spans = exporter.get_finished_spans()
+		publish = next(span for span in spans if span.name == "rabbitmq publish")
+		deliveries = [span for span in spans if span.name == "rabbitmq process"]
+		assert [
+			span.attributes["messaging.delivery_attempt"] for span in deliveries
+		] == [1, 2, 3, 4]
+		assert all(
+			span.context.trace_id == publish.context.trace_id for span in deliveries
+		)
+		assert all(span.status.status_code == StatusCode.ERROR for span in deliveries)
+		assert any(
+			event.name == "message rejected for dead-letter routing"
+			for event in deliveries[-1].events
+		)
 		await publisher.broker.publish(["invalid schema"], queue=settings.queue_name)
 		for _ in range(50):
 			message = await dlq.get(fail=False)
@@ -133,3 +160,4 @@ async def check_failed_delivery(settings):
 		await publisher.close()
 		processor.pool.shutdown()
 		await engine.dispose()
+		provider.shutdown()

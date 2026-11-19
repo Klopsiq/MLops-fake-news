@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from faststream import FastStream
@@ -12,11 +13,15 @@ from app.model import load_champion
 from app.models import Base
 from app.processing import TaskProcessor, register_handler
 from app.task_service import TaskPublisher
+from app.telemetry import configure
+
+logger = logging.getLogger(__name__)
 
 
 def build_worker(settings, model_loader=load_champion):
 	broker = RabbitBroker(
 		settings.rabbitmq_url,
+		logger=None,
 		default_channel=Channel(prefetch_count=settings.worker_concurrency),
 		graceful_timeout=settings.graceful_timeout_seconds,
 	)
@@ -36,6 +41,16 @@ def build_worker(settings, model_loader=load_champion):
 	@asynccontextmanager
 	async def lifespan():
 		model, name, version = await asyncio.to_thread(model_loader)
+		logger.info(
+			"model loaded",
+			extra={
+				"fields": {
+					"model_name": name,
+					"model_alias": settings.mlflow_model_alias,
+					"model_version": version,
+				}
+			},
+		)
 		engine = create_async_engine(settings.database_url)
 		async with engine.begin() as connection:
 			await connection.run_sync(Base.metadata.create_all)
@@ -54,9 +69,28 @@ def build_worker(settings, model_loader=load_champion):
 			await server.wait_closed()
 			await asyncio.to_thread(processor.pool.shutdown, wait=True)
 			await engine.dispose()
+			logger.info("worker shutdown finished")
 
 	handler = register_handler(broker, task_queue(settings), lambda: state["processor"])
-	return FastStream(broker, lifespan=lifespan), broker, handler
+
+	async def shutdown_started():
+		logger.info("worker shutdown started")
+
+	async def shutdown_finished():
+		logger.info("worker broker drain finished")
+
+	return (
+		FastStream(
+			broker,
+			lifespan=lifespan,
+			logger=logger,
+			on_shutdown=[shutdown_started],
+			after_shutdown=[shutdown_finished],
+		),
+		broker,
+		handler,
+	)
 
 
+configure("worker")
 app, broker, process_task = build_worker(get_settings())
