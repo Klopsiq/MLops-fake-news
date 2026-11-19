@@ -24,7 +24,7 @@ async def main():
 	await publisher.start()
 	engine = create_async_engine(settings.database_url)
 	worker = client.containers.run(
-		"mlops-fake-news-worker:latest",
+		"fake-news-worker:0.1.0",
 		command=["faststream", "run", "app.worker:app"],
 		detach=True,
 		network="mlops-fake-news_default",

@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+scrape_configs:
+  - job_name: rabbitmq
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: [rabbitmq:15692]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: rabbitmq_queue_messages(_ready|_unacked)?
+        action: keep

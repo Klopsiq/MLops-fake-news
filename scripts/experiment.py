@@ -36,7 +36,7 @@ async def scenario(label, limit, replicas, client, input_path, output):
 	try:
 		for i in range(replicas):
 			container = client.containers.run(
-				"mlops-fake-news-worker:latest",
+				"fake-news-worker:0.1.0",
 				command=["faststream", "run", "app.worker:app"],
 				detach=True,
 				name=f"hw4-exp-{run_id.hex[:10]}-{i}",

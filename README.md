@@ -60,3 +60,15 @@ RUN_TESTCONTAINERS=1 uv run --locked --all-groups python -m pytest
 ```
 
 Для тестов с PostgreSQL и RabbitMQ нужен запущенный Docker Compose; переменные окружения и сценарий эксперимента описаны в [документации ДЗ 4](docs/hw4.md).
+
+## ДЗ 5. Наблюдаемость
+
+После регистрации модели под alias `champion`:
+
+```bash
+COMPOSE_OTLP_ENDPOINT=http://collector:4318 docker compose --profile observability up -d --build
+```
+
+[Grafana](http://127.0.0.1:3000) открывается с дашбордом **MLOps / Конвейер**. Имя пользователя `admin`, пароль задаётся через `GRAFANA_ADMIN_PASSWORD` (локальное значение по умолчанию `admin`). Профили, сценарии проверки, фактические замеры и объяснение решений приведены в [ДЗ 5](docs/hw5.md).
+
+Для стенда выбраны Alloy → Loki (JSON-логи), OpenTelemetry Collector → Tempo (трейсы), Prometheus (метрики OTLP и RabbitMQ) и Grafana. Общие UID источников данных дают переход из лога к трейсу и обратно. Сумма лимитов наблюдаемости — **1420 MiB** (Loki 300, Alloy 150, Tempo 250, Collector 120, Prometheus 300, Grafana 300). Это лимиты контейнеров. Фактическое потребление зависит от нагрузки и приводится в отчёте отдельно.
