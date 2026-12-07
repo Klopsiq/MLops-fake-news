@@ -21,3 +21,6 @@ mlartifacts/
 mlflow.db*
 .mplconfig/
 docs/experiments/input.jsonl
+docs/experiments/agent-live-check.json
+docs/experiments/agent-smoke.json
+docs/hw5-agent.md
