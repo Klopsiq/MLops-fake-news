@@ -31,11 +31,17 @@ class GraphRetriever(ChunkRetriever):
 				self.idf[node] = math.log(n_docs / df)
 
 	def match(self, query: str) -> set[str]:
-		"""Узлы графа, чьи имена встречаются в вопросе (n-граммы до 5 слов)."""
+		"""Узлы графа, чьи имена встречаются в вопросе (n-граммы до 5 слов).
+
+		Учитываются только фразы, начинающиеся с заглавной буквы или цифры:
+		так отсекаются обычные слова, которые spaCy ошибочно пометил сущностями.
+		"""
 		words = re.findall(r"\w[\w.'&-]*", query)
 		found = set()
 		for n in range(1, MAX_NGRAM + 1):
 			for i in range(len(words) - n + 1):
+				if not (words[i][0].isupper() or words[i][0].isdigit()):
+					continue
 				node = "ent:" + normalize(" ".join(words[i : i + n]))
 				if node in self.idf:
 					found.add(node)
