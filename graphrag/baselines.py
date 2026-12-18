@@ -7,7 +7,7 @@ import numpy as np
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
-MAX_N = 16
+MAX_N = 100
 EMB_MODEL = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 EMB_CACHE = Path("graphrag/data/chunk_embeddings.npy")
@@ -37,11 +37,16 @@ class ChunkRetriever:
 	def scores(self, query: str) -> np.ndarray:
 		raise NotImplementedError
 
-	def __call__(self, query: str, top_n: int) -> tuple[list[int], str]:
+	def ranking(self, query: str) -> list[int]:
+		"""id чанков по убыванию счёта (только с ненулевым счётом)."""
 		if query not in self._cache:
-			order = np.argsort(-self.scores(query))[:MAX_N]
-			self._cache[query] = order.tolist()
-		return to_result(self._cache[query][:top_n], self.chunks)
+			s = self.scores(query)
+			order = np.argsort(-s)[:MAX_N]
+			self._cache[query] = [int(i) for i in order if s[i] > 0]
+		return self._cache[query]
+
+	def __call__(self, query: str, top_n: int) -> tuple[list[int], str]:
+		return to_result(self.ranking(query)[:top_n], self.chunks)
 
 
 class BM25Retriever(ChunkRetriever):
