@@ -18,6 +18,9 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.0",
 ]
+graphrag = [
+    "datasets>=5.2.0",
+]
 web = [
     "asyncpg>=0.32.0",
     "fastapi>=0.143.0",
