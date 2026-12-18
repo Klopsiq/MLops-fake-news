@@ -1,0 +1,115 @@
+{
+  "llm_tokens_for_indexing": 0,
+  "build_seconds": 47.9,
+  "doc_nodes": 609,
+  "entity_nodes": 21087,
+  "raw_entity_names": 22460,
+  "merged_by_normalization": 1373,
+  "edges_entity_doc": 36139,
+  "edges_entity_entity": 276946,
+  "entity_types": [
+    [
+      "PERSON",
+      9561
+    ],
+    [
+      "ORG",
+      7405
+    ],
+    [
+      "GPE",
+      1325
+    ],
+    [
+      "WORK_OF_ART",
+      736
+    ],
+    [
+      "NORP",
+      476
+    ],
+    [
+      "FAC",
+      461
+    ],
+    [
+      "PRODUCT",
+      420
+    ],
+    [
+      "LOC",
+      263
+    ],
+    [
+      "EVENT",
+      249
+    ],
+    [
+      "LAW",
+      191
+    ]
+  ],
+  "top_entities_by_docs": [
+    [
+      "us",
+      192
+    ],
+    [
+      "techcrunch",
+      99
+    ],
+    [
+      "sporting news",
+      98
+    ],
+    [
+      "amazon",
+      81
+    ],
+    [
+      "nfl",
+      79
+    ],
+    [
+      "ai",
+      77
+    ],
+    [
+      "new york",
+      71
+    ],
+    [
+      "apple",
+      68
+    ],
+    [
+      "american",
+      65
+    ],
+    [
+      "google",
+      65
+    ],
+    [
+      "uk",
+      62
+    ],
+    [
+      "europe",
+      58
+    ],
+    [
+      "canada",
+      50
+    ],
+    [
+      "washington",
+      49
+    ],
+    [
+      "instagram",
+      48
+    ]
+  ],
+  "file_mb": 16.4
+}

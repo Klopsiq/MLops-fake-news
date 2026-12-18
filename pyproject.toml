@@ -20,9 +20,12 @@ dev = [
 ]
 graphrag = [
     "datasets>=5.2.0",
+    "en-core-web-sm",
+    "networkx>=3.6.1",
     "numpy>=2.4.6",
     "rank-bm25>=0.2.2",
     "sentence-transformers>=6.3.0",
+    "spacy>=3.8.21",
     "tiktoken>=0.14.0",
 ]
 web = [
@@ -44,3 +47,6 @@ indent-style = "tab"
 
 [tool.coverage.run]
 concurrency = ["thread", "greenlet"]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
