@@ -1,0 +1,14 @@
+{
+  "sample_chunks": 100,
+  "failed_or_unparsed": 4,
+  "usage_reported_by_api": 100,
+  "mean_prompt_tokens": 351,
+  "mean_completion_tokens": 540,
+  "mean_tokens_per_chunk": 892,
+  "estimated_tokens_full_corpus": 5854612,
+  "sample_seconds": 675.6,
+  "estimated_hours_full_corpus": 12.3,
+  "llm_entities_per_chunk": 9.8,
+  "llm_relations_per_chunk": 7.2,
+  "ner_entities_per_chunk": 10.0
+}
