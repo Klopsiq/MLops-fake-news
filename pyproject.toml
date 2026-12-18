@@ -20,6 +20,7 @@ dev = [
 ]
 graphrag = [
     "datasets>=5.2.0",
+    "tiktoken>=0.14.0",
 ]
 web = [
     "asyncpg>=0.32.0",
